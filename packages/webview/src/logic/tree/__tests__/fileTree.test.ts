@@ -9,6 +9,7 @@ import {
   filesById,
   keepChecked,
   toTreeNodes,
+  updateChecked,
 } from "../fileTree.js";
 import type { TreeNode } from "../tree.js";
 
@@ -264,4 +265,12 @@ describe("fileCount", () => {
     expect(fileCount(1)).toBe("1 file");
     expect(fileCount(2)).toBe("2 files");
   });
+});
+
+it("批量勾选和取消保留其他路径，原集合不变", () => {
+  const initial = new Set(["a", "b"]);
+  const added = updateChecked(initial, ["b", "c", "d"], true);
+  expect(updateChecked(added, ["a", "c", "missing"], false)).toEqual(new Set(["b", "d"]));
+  expect(added).toEqual(new Set(["a", "b", "c", "d"]));
+  expect(initial).toEqual(new Set(["a", "b"]));
 });

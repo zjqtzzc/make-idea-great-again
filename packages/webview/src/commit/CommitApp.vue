@@ -5,6 +5,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { type Client, copyText, report } from "../logic/client.js";
 import { commitMessage, isBlankMessage } from "../logic/commit/message.js";
 import { MessageUpdate, messageUpdate } from "../logic/commit/operationMessage.js";
+import { currentSyncTarget } from "../logic/commit/sync.js";
 import {
   CONFLICTS_GROUP,
   type ConflictFile,
@@ -23,14 +24,17 @@ import {
 } from "../logic/commit/workingChanges.js";
 import { AppIcon, appIcon, codicon } from "../logic/icons.js";
 import type { MenuViews } from "../logic/menuItems.js";
-import { type FileRow, keepChecked } from "../logic/tree/fileTree.js";
+import { type FileRow, keepChecked, updateChecked } from "../logic/tree/fileTree.js";
 import { Grouping, groupingMenu, restoreGrouping, saveGrouping } from "../logic/tree/grouping.js";
 import { CheckState } from "../logic/tree/tree.js";
 import FileTree from "../tree/FileTree.vue";
+import TreeExpandButtons from "../tree/TreeExpandButtons.vue";
 import CheckBox from "../ui/CheckBox.vue";
 import Icon from "../ui/Icon.vue";
 import MenuButton from "../ui/MenuButton.vue";
+import PanelToolbar from "../ui/PanelToolbar.vue";
 import ToolButton from "../ui/ToolButton.vue";
+import ToolbarSeparator from "../ui/ToolbarSeparator.vue";
 import { viewState } from "../vscodeApi.js";
 import StashView from "./StashView.vue";
 
@@ -99,12 +103,7 @@ function setChecked(next: ReadonlySet<string>): void {
   viewState.write("checked", [...next]);
 }
 function onCheck(paths: readonly string[], value: boolean): void {
-  const next = new Set(checked.value);
-  for (const path of paths) {
-    if (value) next.add(path);
-    else next.delete(path);
-  }
-  setChecked(next);
+  setChecked(updateChecked(checked.value, paths, value));
 }
 
 /**
@@ -328,6 +327,38 @@ async function abortOp(): Promise<void> {
   }
 }
 
+const syncTarget = ref<ReturnType<typeof currentSyncTarget>>();
+let refsRevision = 0;
+let refsDirty = true;
+
+// 仅在初次加载和引用变化时读取分支。空仓库没有 HEAD，不能调用 getRefs。
+async function loadSyncTarget(repo: string): Promise<void> {
+  const revision = refsRevision;
+  try {
+    const refs = await props.client.request("getRefs", { repo });
+    if (revision === refsRevision) syncTarget.value = currentSyncTarget(refs);
+  } catch (cause) {
+    if (revision !== refsRevision) return;
+    refsDirty = true;
+    report(cause);
+  }
+}
+
+async function syncCurrent(action: "update" | "push"): Promise<void> {
+  const target = syncTarget.value;
+  if (repo.value === undefined || target === undefined) return;
+  try {
+    if (action === "update") {
+      if (!target.canUpdate) return;
+      await props.client.request("update", { repo: repo.value, branches: [target.branch] });
+    } else {
+      await props.client.request("openPushDialog", { repo: repo.value, branch: target.branch });
+    }
+  } catch (cause) {
+    report(cause);
+  }
+}
+
 /**
  * 最近一次请求的序号。`git status` 不排队、可以并发，先发的可能后回来；
  * 只收最新那次的结果，免得旧结果盖掉新的。
@@ -342,6 +373,10 @@ async function load(repo: string): Promise<void> {
     ]);
     if (mine !== latest) return;
     head.value = status.head;
+    if (refsDirty && status.head !== undefined) {
+      refsDirty = false;
+      void loadSyncTarget(repo);
+    }
     files.value = workingFiles(status.changes);
     conflicts.value = conflictFiles(status.changes);
     applyOperation(op);
@@ -386,6 +421,11 @@ onMounted(async () => {
     repo.value = first;
     // 工作区与暂存区的变化归 worktree 域；HEAD 移动归 refs 域（diff 左边要跟着换）。
     props.client.onDomainsChanged((_changed, domains) => {
+      if (domains.includes(GitDomain.Refs)) {
+        refsRevision++;
+        refsDirty = true;
+        syncTarget.value = undefined;
+      }
       if (
         domains.includes(GitDomain.Worktree) ||
         domains.includes(GitDomain.Refs) ||
@@ -424,7 +464,7 @@ onMounted(async () => {
 
     <div v-show="mode === Mode.Commit" class="commit-mode">
 
-    <div class="toolbar">
+    <PanelToolbar>
       <ToolButton
         :icon="codicon('discard')"
         title="Rollback"
@@ -443,19 +483,27 @@ onMounted(async () => {
         :items="viewOptions"
       />
       <!-- 没有改动时置灰。 -->
-      <ToolButton
-        :icon="appIcon(AppIcon.ExpandAll)"
-        title="Expand All"
+      <TreeExpandButtons
         :disabled="!hasFiles"
-        @click="tree?.expandAll()"
+        @expand="tree?.expandAll()"
+        @collapse="tree?.collapseAll()"
+      />
+      <ToolbarSeparator />
+      <ToolButton
+        :icon="appIcon(AppIcon.Pull)"
+        color="blue"
+        title="Update Current Branch"
+        :disabled="!syncTarget?.canUpdate"
+        @click="syncCurrent('update')"
       />
       <ToolButton
-        :icon="appIcon(AppIcon.CollapseAll)"
-        title="Collapse All"
-        :disabled="!hasFiles"
-        @click="tree?.collapseAll()"
+        :icon="appIcon(AppIcon.Push)"
+        color="green"
+        title="Push Current Branch…"
+        :disabled="syncTarget === undefined"
+        @click="syncCurrent('push')"
       />
-    </div>
+    </PanelToolbar>
 
     <div class="files">
       <p v-if="!loaded" class="dim note">Loading…</p>
@@ -550,13 +598,6 @@ onMounted(async () => {
 }
 .mode.active {
   border-color: var(--vscode-focusBorder);
-}
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 8px;
-  border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, transparent);
 }
 .files {
   flex: 1;

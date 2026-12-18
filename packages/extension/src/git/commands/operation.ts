@@ -1,7 +1,8 @@
-import { stat, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { OperationKind } from "@dummy-git/shared";
 import { classifyError, GitFailureError, run } from "../failure.js";
+import { isDirectory } from "../fileSystem.js";
 import { readOperation } from "../operationState.js";
 import type { GitCommand } from "./command.js";
 import { finishReplay, isEmptyReplay, ReplayOutcome } from "./integrate.js";
@@ -90,17 +91,4 @@ async function messageFile(gitDir: string, kind: OperationKind): Promise<string>
   const apply = join(gitDir, "rebase-apply");
   if (await isDirectory(apply)) return join(apply, "final-commit");
   return join(gitDir, "rebase-merge", "message");
-}
-
-async function isDirectory(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isDirectory();
-  } catch (error) {
-    if (isEnoent(error)) return false;
-    throw error;
-  }
-}
-
-function isEnoent(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }

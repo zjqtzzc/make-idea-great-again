@@ -52,6 +52,6 @@ export function commitDetailsView(commit: Commit): CommitDetailsView {
 }
 
 /** `名字 <邮箱>`；邮箱为空时只写名字，不写空的 `<>`。 */
-export function personText(person: Signature): string {
+function personText(person: Signature): string {
   return person.email === "" ? person.name : `${person.name} <${person.email}>`;
 }

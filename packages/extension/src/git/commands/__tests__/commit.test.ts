@@ -126,39 +126,21 @@ describe("amendCommit", () => {
   });
 });
 
-describe("真 git：队列决定「改动会不会丢」", () => {
-  /** 集成版的 demo-race 场景①②。pre-commit 钩子撑开窗口，让竞争稳定可复现。 */
-  it("不过队列：两条并发 commit，内容会丢", async () => {
-    const repo = makeTempRepo("race-no-queue");
-    installSlowCommitHook(repo, 0.3);
-    writeFileSync(join(repo, "a.txt"), "A\n");
-    writeFileSync(join(repo, "b.txt"), "B\n");
-    git(repo, ["add", "-A"]);
+it("通过队列并发提交时，两条提交及各自的文件都进入历史", async () => {
+  const repo = makeTempRepo("race-with-queue");
+  installSlowCommitHook(repo, 0.3);
+  writeFileSync(join(repo, "a.txt"), "A\n");
+  writeFileSync(join(repo, "b.txt"), "B\n");
+  git(repo, ["add", "-A"]);
 
-    const results = await Promise.allSettled([
-      commit.execute(cli, repo, "commit A", ["a.txt"], []),
-      commit.execute(cli, repo, "commit B", ["b.txt"], []),
-    ]);
+  const queue = new CommandQueue();
+  await Promise.all([
+    runCommand(queue, cli, commit, repo, "commit A", ["a.txt"], []),
+    runCommand(queue, cli, commit, repo, "commit B", ["b.txt"], []),
+  ]);
 
-    expect(results.some((r) => r.status === "rejected")).toBe(true);
-    const count = Number(git(repo, ["rev-list", "--count", "HEAD"]).trim());
-    expect(count).toBe(2); // init + 只有一条成功
-  });
-
-  it("过队列：两条 commit 都进历史，不丢内容", async () => {
-    const repo = makeTempRepo("race-with-queue");
-    installSlowCommitHook(repo, 0.3);
-    writeFileSync(join(repo, "a.txt"), "A\n");
-    writeFileSync(join(repo, "b.txt"), "B\n");
-    git(repo, ["add", "-A"]);
-
-    const queue = new CommandQueue();
-    await Promise.all([
-      runCommand(queue, cli, commit, repo, "commit A", ["a.txt"], []),
-      runCommand(queue, cli, commit, repo, "commit B", ["b.txt"], []),
-    ]);
-
-    const count = Number(git(repo, ["rev-list", "--count", "HEAD"]).trim());
-    expect(count).toBe(3); // init + 两条都成功
-  });
+  const count = Number(git(repo, ["rev-list", "--count", "HEAD"]).trim());
+  expect(count).toBe(3);
+  expect(git(repo, ["show", "HEAD:a.txt"])).toBe("A\n");
+  expect(git(repo, ["show", "HEAD:b.txt"])).toBe("B\n");
 });

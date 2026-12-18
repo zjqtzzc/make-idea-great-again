@@ -2,15 +2,15 @@
 import { DialogKind, type DiffOpenMode } from "@dummy-git/shared";
 import { computed, onMounted, ref } from "vue";
 import { type Client, copyText, report } from "../logic/client.js";
+import { openWorkingDiff } from "../logic/commit/openWorkingDiff.js";
 import {
   parseDialogPaths,
   precheckedPaths,
   rollbackGroups,
   type WorkingFile,
-  workingDiffSides,
   workingFiles,
 } from "../logic/commit/workingChanges.js";
-import { type FileRow, fileCount } from "../logic/tree/fileTree.js";
+import { type FileRow, fileCount, updateChecked } from "../logic/tree/fileTree.js";
 import FileTree from "../tree/FileTree.vue";
 import DialogShell from "../ui/DialogShell.vue";
 
@@ -44,12 +44,7 @@ onMounted(async () => {
 });
 
 function onCheck(paths: readonly string[], value: boolean): void {
-  const next = new Set(checked.value);
-  for (const path of paths) {
-    if (value) next.add(path);
-    else next.delete(path);
-  }
-  checked.value = next;
+  checked.value = updateChecked(checked.value, paths, value);
 }
 
 function close(): void {
@@ -67,16 +62,8 @@ function onCopy(text: string): void {
   void copyText(props.client, text);
 }
 
-async function openFile(row: FileRow, mode: DiffOpenMode): Promise<void> {
-  if (repo.value === undefined) return;
-  const file = files.value.find((candidate) => candidate.path === row.entry.path);
-  if (file === undefined) return;
-  const { left, right } = workingDiffSides(head.value, file);
-  try {
-    await props.client.request("openDiff", { repo: repo.value, left, right, mode });
-  } catch (cause) {
-    report(cause);
-  }
+function openFile(row: FileRow, mode: DiffOpenMode): void {
+  void openWorkingDiff(props.client, repo.value, head.value, files.value, row.entry.path, mode);
 }
 </script>
 

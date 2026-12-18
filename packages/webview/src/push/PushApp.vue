@@ -2,7 +2,7 @@
 import { type Commit, DialogKind, PushTagMode, type Ref } from "@dummy-git/shared";
 import { VscodeSingleSelect } from "@vscode-elements/elements/dist/vscode-single-select/vscode-single-select.js";
 import { VscodeTextfield } from "@vscode-elements/elements/dist/vscode-textfield/vscode-textfield.js";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { type Client, report } from "../logic/client.js";
 import { isNewRemoteBranch } from "../logic/push/target.js";
 import { CheckState } from "../logic/tree/tree.js";
@@ -29,6 +29,11 @@ const remoteUrl = ref("");
  * 推 tag 比推分支少，记住的话下一次会把本地 tag 一起推上去。
  */
 const pushTags = ref(false);
+const forcePush = ref(false);
+// 强推只针对用户勾选时的来源和目标。
+watch([() => props.subject, remote, remoteBranch, remoteUrl], () => {
+  forcePush.value = false;
+});
 /** 勾上时推哪些。没勾时下拉置灰，选中项留着。 */
 const tagMode = ref(PushTagMode.All);
 /** 下拉两项的文案，书写顺序就是显示顺序。 */
@@ -122,7 +127,7 @@ function close(): void {
  * 扩展推送前关掉对话框，推送在后台跑；进度与结果由扩展的进度出口、错误关口显示。
  * `force` 时扩展先确认，取消了对话框留着。远程分支名不合法时由 git 报错。
  */
-function push(force: boolean): void {
+async function push(): Promise<void> {
   if (repo.value === undefined || remote.value === "") return;
   if (defining.value && remoteUrl.value === "") return;
   const target = {
@@ -130,55 +135,18 @@ function push(force: boolean): void {
     branch: props.subject,
     remote: remote.value,
     remoteBranch: remoteBranch.value,
-    force,
+    force: forcePush.value,
     // 没勾就不带：不推 tag，和「带了但模式不对」是两回事。
     ...(pushTags.value ? { tags: tagMode.value } : {}),
   };
-  props.client
-    .request("push", defining.value ? { ...target, remoteUrl: remoteUrl.value } : target)
-    .catch(report);
-}
-
-/**
- * Push 右边 `▾` 弹出的更多动作（Force Push）。浮层画在 webview 里出不了标签页，
- * 所以往上开、右边对齐：按钮栏贴底，上方是内容区，有空间。
- * 点了里面的动作、点浮层外面、按 Esc、webview 失去焦点，都收起。
- */
-const optionsOpen = ref(false);
-const split = ref<HTMLElement>();
-const options = ref<HTMLElement>();
-
-function onPointerDown(event: PointerEvent): void {
-  if (event.target instanceof Node && split.value?.contains(event.target)) return;
-  optionsOpen.value = false;
-}
-/** 点了浮层里的动作：动作自己的 click 先跑，冒泡到这里再收起。 */
-function onClick(event: MouseEvent): void {
-  if (event.target instanceof Node && options.value?.contains(event.target)) {
-    optionsOpen.value = false;
+  try {
+    await props.client.request("push", defining.value ? { ...target, remoteUrl: remoteUrl.value } : target);
+    // 确认推送时扩展会关闭对话框，取消确认时原对话框仍在。
+    if (target.force) forcePush.value = false;
+  } catch (cause) {
+    report(cause);
   }
 }
-function onKeydown(event: KeyboardEvent): void {
-  if (!optionsOpen.value || event.key !== "Escape") return;
-  optionsOpen.value = false;
-  event.preventDefault();
-}
-function onBlur(): void {
-  optionsOpen.value = false;
-}
-
-onMounted(() => {
-  document.addEventListener("pointerdown", onPointerDown);
-  document.addEventListener("click", onClick);
-  document.addEventListener("keydown", onKeydown);
-  window.addEventListener("blur", onBlur);
-});
-onUnmounted(() => {
-  document.removeEventListener("pointerdown", onPointerDown);
-  document.removeEventListener("click", onClick);
-  document.removeEventListener("keydown", onKeydown);
-  window.removeEventListener("blur", onBlur);
-});
 </script>
 
 <template>
@@ -225,41 +193,36 @@ onUnmounted(() => {
       </div>
     </div>
     <div v-if="remote !== ''" class="field">
-      <span class="label dim">Tags</span>
-      <div class="control">
+      <span class="label dim">Options</span>
+      <div class="push-options">
+        <div class="control">
+          <CheckBox
+            label="Push tags"
+            :state="pushTags ? CheckState.Checked : CheckState.Unchecked"
+            @toggle="pushTags = !pushTags"
+          />
+          <vscode-single-select
+            class="tag-mode"
+            :value="tagMode"
+            :disabled="!pushTags"
+            @change="onTagMode"
+          >
+            <vscode-option v-for="(label, mode) in TAG_LABEL" :key="mode" :value="mode">
+              {{ label }}
+            </vscode-option>
+          </vscode-single-select>
+          <span v-if="tagMode === PushTagMode.Follow" class="dim">Annotated tags only</span>
+        </div>
         <CheckBox
-          label="Push tags"
-          :state="pushTags ? CheckState.Checked : CheckState.Unchecked"
-          @toggle="pushTags = !pushTags"
+          label="Force push"
+          :state="forcePush ? CheckState.Checked : CheckState.Unchecked"
+          @toggle="forcePush = !forcePush"
         />
-        <vscode-single-select
-          class="tag-mode"
-          :value="tagMode"
-          :disabled="!pushTags"
-          @change="onTagMode"
-        >
-          <vscode-option v-for="(label, mode) in TAG_LABEL" :key="mode" :value="mode">
-            {{ label }}
-          </vscode-option>
-        </vscode-single-select>
-        <span v-if="tagMode === PushTagMode.Follow" class="dim">Annotated tags only</span>
       </div>
     </div>
     <template #buttons>
       <vscode-button secondary @click="close">Cancel</vscode-button>
-      <div ref="split" class="split">
-        <div v-if="optionsOpen" ref="options" class="options">
-          <vscode-button @click="push(true)">Force Push</vscode-button>
-        </div>
-        <vscode-button-group>
-          <vscode-button @click="push(false)">Push</vscode-button>
-          <vscode-button
-            icon="chevron-down"
-            title="More Actions"
-            @click="optionsOpen = !optionsOpen"
-          />
-        </vscode-button-group>
-      </div>
+      <vscode-button @click="push">{{ forcePush ? "Force Push" : "Push" }}</vscode-button>
     </template>
   </DialogShell>
 </template>
@@ -324,22 +287,12 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.split {
-  position: relative;
-}
-.options {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 4px);
-  z-index: 1;
+.push-options {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 4px;
-  white-space: nowrap;
-  border: 1px solid var(--vscode-editorWidget-border, transparent);
-  border-radius: 4px;
-  background: var(--vscode-editorWidget-background);
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
+  align-items: flex-start;
+  gap: 8px;
 }
 </style>

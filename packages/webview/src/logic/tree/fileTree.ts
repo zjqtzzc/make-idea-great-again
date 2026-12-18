@@ -339,3 +339,16 @@ export function keepChecked(
   );
   return new Set([...checked].filter((path) => present.has(path)));
 }
+
+export function updateChecked(
+  checked: ReadonlySet<string>,
+  paths: readonly string[],
+  value: boolean,
+): ReadonlySet<string> {
+  const next = new Set(checked);
+  for (const path of paths) {
+    if (value) next.add(path);
+    else next.delete(path);
+  }
+  return next;
+}

@@ -1,7 +1,11 @@
 # 和远程同步：Fetch、Update、Push
 
 > 取回、更新分支、推送（含推送对话框），以及为什么这样做。改这几样的行为或相关代码前先读本文；行为变了就改本文。
-> 入口都在 Log 面板：分支树的竖按钮区和分支右键菜单（`product/features/branches.md`）。分叉之后的变基、合并与冲突见 `product/features/conflicts.md`。
+> Log 面板提供分支树竖按钮区和分支右键菜单（`product/features/branches.md`）。Commit 面板的工具栏也能更新和推送当前分支。分叉之后的变基、合并与冲突见 `product/features/conflicts.md`。
+
+## Commit 工具栏
+
+蓝色 **Update Current Branch** 只更新当前本地分支，沿用下文的单分支 Update 流程。绿色 **Push Current Branch…** 打开该分支的推送对话框。两者都与文件选择、工作区有无改动无关。空仓库和分离 HEAD 时两者置灰。未配置上游或上游已删除时，仅 Update 置灰。
 
 ## 共同的
 
@@ -57,7 +61,7 @@
 **推送**
 - 写明推哪个到哪个（`<分支>:<远程分支>`），和是不是当前分支、`push.default` 都无关。改了远程分支名，不会动原来的上游。
 - 没有上游、或上游已 `gone`：带 `-u`，推完上游就是刚推到的那个远程分支；不给勾选框。远程上已经有这个分支也设。和 IDEA 不同：IDEA 只在远程新建分支、且没有有效跟踪时带 `-u`（`GitPushTarget.java:84-90`），远程已有同名分支时不设上游；我们照设，推完就能 Update。
-- **一起推 tag**（2026-10-23 项目负责人定：默认不推，不记住上次的选择）：提交列表下面一行，标签 `Tags`。勾选框 `Push tags`，后面一个下拉，没勾时置灰，选中项留着。
+- **一起推 tag**（2026-10-23 项目负责人定：默认不推，不记住上次的选择）：提交列表下方 `Options` 的第一行。勾选框 `Push tags`，后面一个下拉，没勾时置灰，选中项留着。
   - `All`（默认）：推本地全部 tag（`--tags`）。
   - `Current Branch`：只推这次推送够得着、远程还没有的附注 tag（`--follow-tags`）。旁边灰字 `Annotated tags only`。轻量 tag 留在本地，git 不提示（`tech/traps.md`）。
   - Push 和 Force Push 都看这一行。没勾就不带 tag。
@@ -67,6 +71,6 @@
 - 被拒：`Push rejected: origin/feat has commits that feat doesn't have. Update it first.`，git 原文写进日志。
 
 **Force Push**
-- 主按钮是拆分按钮 `[Push | ▾]`（`vscode-button-group`），`▾` 往上弹出一个浮层，里面是蓝色的 `Force Push` 按钮。浮层画在 webview 里，出不了标签页，所以往上开、右对齐；点了动作、点外面、按 Esc、webview 失焦都会收起。浮层写在 `PushApp.vue` 里，别处也要用时再抽。否决勾选框（项目负责人定）；否决 VS Code 原生菜单（试过能弹，但外观是右键菜单那种列表，项目负责人要的是弹出按钮）。
-- 选了之后再弹一次原生确认（同 IDEA）：`Force push to origin/feat? It may overwrite commits at the remote.`，按钮 `Force Push`，另有取消。它藏在下拉里，选的时候看不到警告。取消时对话框留着。
+- `Push tags` 下方的 `Force push` 默认不勾。勾选后主按钮从 `Push` 变为 `Force Push`。切换本地分支、远程、远程分支或远程 URL 时清除强推选项。
+- 点击 `Force Push` 后弹出原生确认，显示实际目标，例如 `Force push to origin/feat? It may overwrite commits at the remote.`。取消确认时保留对话框和标签设置，清除强推勾选。
 - 用 `--force-with-lease`。lease 被拒照旧走错误出口；不做 IDEA 的「Force push anyway」（改用 `--force`）。

@@ -101,15 +101,6 @@ export const stashPaths: GitCommand<
   },
 };
 
-/** 把这些路径从暂存区退回（`git restore --staged`），工作区不动。改 index，走本地道。 */
-export const unstage: GitCommand<[repository: string, paths: readonly string[]], void> = {
-  lock: LockPolicy.Exclusive,
-
-  execute: async (cli, repository, paths) => {
-    await run(cli, ["restore", "--staged", "--", ...paths.map(literal)], { cwd: repository });
-  },
-};
-
 /**
  * 把这条 stash 取回工作区，stash 保留：`git stash apply <hash>`。冲突时 git 报错（原样抛出），
  * 工作区里留下冲突标记，stash 仍在。改工作区，走本地道。

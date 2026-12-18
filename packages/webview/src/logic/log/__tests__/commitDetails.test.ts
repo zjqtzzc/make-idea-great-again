@@ -1,7 +1,7 @@
 import type { Commit } from "@dummy-git/shared";
 import { describe, expect, it } from "vitest";
 import { formatDateTime } from "../../utils/time.js";
-import { commitDetailsView, personText } from "../commitDetails.js";
+import { commitDetailsView } from "../commitDetails.js";
 
 const alice = { name: "Alice", email: "alice@x.com", at: 1_700_000_000 };
 
@@ -44,14 +44,10 @@ describe("commitDetailsView", () => {
     );
   });
 
-  it("作者与提交者完全一样：没有第二行", () => {
-    expect(commitDetailsView(commit("x"))).not.toHaveProperty("committer");
-  });
-});
-
-describe("personText", () => {
   it("邮箱为空时只写名字，不写空的 <>", () => {
-    expect(personText({ name: "Alice", email: "", at: 0 })).toBe("Alice");
-    expect(personText(alice)).toBe("Alice <alice@x.com>");
+    const author = { ...alice, email: "" };
+    const view = commitDetailsView({ ...commit("x", author), author });
+    expect(view.author).toBe(`Alice  ${formatDateTime(author.at)}`);
+    expect(view).not.toHaveProperty("committer");
   });
 });

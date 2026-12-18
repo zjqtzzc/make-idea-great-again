@@ -7,11 +7,29 @@ import Icon from "./Icon.vue";
  * 样式照它：22px 见方、悬停用主题的悬停背景、圆角。图标两种来源都行（`IconRef`）。
  * `title` 是鼠标悬停时的提示文字。
  */
-defineProps<{ icon: IconRef; title: string; disabled?: boolean }>();
+interface Props {
+  icon: IconRef;
+  title: string;
+  disabled?: boolean;
+  color?: "blue" | "green";
+  pressed?: boolean | undefined;
+}
+
+withDefaults(defineProps<Props>(), {
+  // 普通按钮省略 aria-pressed，只有切换按钮才区分 true 和 false。
+  pressed: undefined,
+});
 </script>
 
 <template>
-  <button type="button" class="tool" :title="title" :disabled="disabled">
+  <button
+    type="button"
+    class="tool"
+    :class="color"
+    :title="title"
+    :disabled="disabled"
+    :aria-pressed="pressed"
+  >
     <Icon :icon="icon" />
   </button>
 </template>
@@ -30,8 +48,23 @@ defineProps<{ icon: IconRef; title: string; disabled?: boolean }>();
   color: var(--vscode-icon-foreground);
   cursor: pointer;
 }
-.tool:hover:not(:disabled) {
+.blue {
+  color: var(--vscode-charts-blue);
+}
+.green {
+  color: var(--vscode-charts-green);
+}
+.tool:hover:not(:disabled, [aria-pressed="true"]) {
   background: var(--vscode-toolbar-hoverBackground);
+}
+.tool[aria-pressed="true"] {
+  background: var(--vscode-inputOption-activeBackground);
+  color: var(--vscode-inputOption-activeForeground);
+  outline: 1px solid var(--vscode-inputOption-activeBorder);
+  outline-offset: -1px;
+}
+.tool[aria-pressed="true"]:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--vscode-toolbar-hoverBackground);
 }
 .tool:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);

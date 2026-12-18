@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanupTempRepos, cli, git, makeTempRepo } from "../../../__tests__/support.js";
-import { applyStashFiles, getStashes, renameStash, stashPaths, unstage } from "../stash.js";
+import { applyStashFiles, getStashes, renameStash, stashPaths } from "../stash.js";
 
 afterEach(cleanupTempRepos);
 
@@ -212,17 +212,5 @@ describe("renameStash", () => {
     const missing = "0".repeat(40);
     await expect(renameStash.execute(cli, repo, missing, "x")).rejects.toThrow(/no longer exists/);
     expect(git(repo, ["stash", "list"]).trim()).not.toBe("");
-  });
-});
-
-describe("unstage", () => {
-  it("路径里的 [] 不当通配符：旁边已暂存的文件留着", async () => {
-    const repo = makeTempRepo("literal-unstage");
-    writeFileSync(join(repo, "foo[bar].txt"), "x\n");
-    writeFileSync(join(repo, "foob.txt"), "b\n");
-    git(repo, ["add", "foo[bar].txt", "foob.txt"]);
-    await unstage.execute(cli, repo, ["foo[bar].txt"]);
-    expect(git(repo, ["diff", "--cached", "--name-only"]).trim()).toBe("foob.txt");
-    expect(git(repo, ["ls-files", "--others", "--exclude-standard"]).trim()).toBe("foo[bar].txt");
   });
 });

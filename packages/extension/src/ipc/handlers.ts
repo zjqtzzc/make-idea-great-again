@@ -1123,10 +1123,10 @@ const REPLAY_WORDS: Readonly<
 /** 一条写短 hash，多条写条数：`1a2b3c4`、`3 commits`。 */
 function commitsText(hashes: readonly string[]): string {
   const [only] = hashes;
-  return hashes.length === 1 && only !== undefined ? only.slice(0, 7) : countText(hashes.length);
+  return hashes.length === 1 && only !== undefined ? only.slice(0, 7) : commitCount(hashes.length);
 }
 
-function countText(count: number): string {
+function commitCount(count: number): string {
   return count === 1 ? "1 commit" : `${count} commits`;
 }
 
@@ -1145,7 +1145,7 @@ function replayDone(kind: ReplayKind, hashes: readonly string[], result: ReplayR
       const skipped = `${result.skipped} ${words.skipped}`;
       return made === 0
         ? `Skipped ${skipped}`
-        : `${words.done} ${countText(made)}, skipped ${skipped}`;
+        : `${words.done} ${commitCount(made)}, skipped ${skipped}`;
     }
     default:
       return assertNever(result, "replayDone");
@@ -1296,10 +1296,6 @@ function deletionQuestion(name: string, conflict: ConflictKind): string {
 
 function basename(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
-}
-
-function commitCount(count: number): string {
-  return count === 1 ? "1 commit" : `${count} commits`;
 }
 
 /** 按名字找本地分支。 */

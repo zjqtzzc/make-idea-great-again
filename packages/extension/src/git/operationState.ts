@@ -1,6 +1,7 @@
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type OngoingOperation, OperationKind } from "@dummy-git/shared";
+import { isDirectory, isEnoent } from "./fileSystem.js";
 
 /**
  * 停在半路的操作：读状态文件，不跑 git。
@@ -232,17 +233,4 @@ async function readText(path: string): Promise<string | undefined> {
     if (isEnoent(error)) return undefined;
     throw error;
   }
-}
-
-async function isDirectory(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isDirectory();
-  } catch (error) {
-    if (isEnoent(error)) return false;
-    throw error;
-  }
-}
-
-function isEnoent(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }

@@ -33,6 +33,18 @@
 | 参照项目（IDEA、VS Code git、GitLens）是怎么做的 | `refs/` |
 | 新阶段的设计稿怎么起头 | `templates/phase.md` |
 
+## 公共组件和逻辑在哪里
+
+| 要复用的能力 | 入口 |
+|---|---|
+| 工具栏、按钮、选单、勾选框、对话框外壳 | [webview/src/ui](../packages/webview/src/ui/) |
+| 通用树、文件树、展开和收起按钮 | [webview/src/tree](../packages/webview/src/tree/) |
+| 树节点、分组、文件勾选 | [logic/tree](../packages/webview/src/logic/tree/) 中的 [fileTree.ts](../packages/webview/src/logic/tree/fileTree.ts) 提供 `updateChecked` 和 `keepChecked` |
+| 工作区文件状态和对比 | [workingChanges.ts](../packages/webview/src/logic/commit/workingChanges.ts) 计算对比两侧，[openWorkingDiff.ts](../packages/webview/src/logic/commit/openWorkingDiff.ts) 按仓库和文件路径打开对比 |
+| 时间、列表等通用函数 | [webview/src/logic/utils](../packages/webview/src/logic/utils/) |
+| Git 目录检查和路径缺失判断 | [extension/src/git/fileSystem.ts](../packages/extension/src/git/fileSystem.ts) |
+| 扩展和 Webview 共用的协议与数据模型 | [shared/src](../packages/shared/src/) |
+
 ## 改这里的代码，先读哪份
 
 从代码找文档用这张表；每份文档开头也写了它管哪些代码。下面的路径都在 `packages/` 下。
@@ -46,7 +58,7 @@
 | `webview/src/commit/CommitApp.vue`、`logic/commit/`、`git/commands/commit.ts`、`rollback.ts`、`status.ts` | `product/features/commit.md` |
 | `webview/src/commit/StashView.vue`、`webview/src/stash/`、`logic/stash/`、`git/commands/stash.ts` | `product/features/stash.md` |
 | `webview/src/tree/`、`logic/tree/`、`ui/CheckBox.vue`、`vscode/diff.ts` | `product/features/trees.md` |
-| `ui/ToolButton.vue`、`ui/MenuButton.vue`、`ui/PopupMenu.vue`、`ui/PopupList.vue`、`logic/popupMenu.ts`、`logic/popupPlacement.ts` | `product/features/menus.md` |
+| `ui/PanelToolbar.vue`、`ui/ToolbarSeparator.vue`、`tree/TreeExpandButtons.vue`、`ui/ToolButton.vue`、`ui/MenuButton.vue`、`ui/PopupMenu.vue`、`logic/popupMenu.ts`、`logic/popupPlacement.ts` | `product/features/menus.md` |
 | `git/commands/remote.ts`、`update.ts`、`push.ts`、`core/autoFetch.ts`、`webview/src/push/`、`logic/push/` | `product/features/sync.md` |
 | `git/commands/integrate.ts`、`resolve.ts`、`operation.ts`、`vscode/mergeEditor.ts` | `product/features/conflicts.md` |
 | `git/commands/reset.ts`、`reword.ts` | `product/features/history.md` |

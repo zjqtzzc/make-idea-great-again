@@ -297,21 +297,18 @@ export function toTreeNodes(nodes: readonly BranchNode[]): TreeNode[] {
   });
 }
 
-export enum DeleteTargetKind {
+enum DeleteTargetKind {
   Local = "local",
   Remote = "remote",
 }
 
 /** 左栏 Delete 按钮删的是什么。 */
-export type DeleteTarget =
+type DeleteTarget =
   | { readonly kind: DeleteTargetKind.Local; readonly branch: string }
   | { readonly kind: DeleteTargetKind.Remote; readonly remote: string; readonly branch: string };
 
-/**
- * 选中的节点能不能删，能就给出删什么。与右键菜单同一规则：非当前的本地分支、远程分支。
- * HEAD 那行、当前分支、目录、分组都不能。
- */
-export function deleteTargetOf(node: BranchNode): DeleteTarget | undefined {
+/** 单个叶节点的删除目标。 */
+function deleteTargetOf(node: BranchNode): DeleteTarget | undefined {
   switch (node.kind) {
     case BranchNodeKind.Branch:
       if (node.ref.kind === RefKind.RemoteBranch) {
@@ -487,7 +484,7 @@ export function trackingOf(node: BranchNode): Tracking | undefined {
 type PointNode = Extract<BranchNode, { kind: BranchNodeKind.Head | BranchNodeKind.Branch }>;
 
 /** 从这里建新分支时的起点。 */
-export interface StartPoint {
+interface StartPoint {
   /** 给 git 的：完整引用名或提交 hash，不让 git 在同名的本地分支与远程分支之间猜。 */
   readonly start: string;
   /** 给人看的。 */
@@ -495,7 +492,7 @@ export interface StartPoint {
 }
 
 /** 选中的节点能不能当新分支的起点，能就给出起点。目录与分组不能。 */
-export function startOf(node: BranchNode): StartPoint | undefined {
+function startOf(node: BranchNode): StartPoint | undefined {
   switch (node.kind) {
     case BranchNodeKind.Head:
     case BranchNodeKind.Branch:

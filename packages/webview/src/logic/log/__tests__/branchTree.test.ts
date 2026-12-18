@@ -10,12 +10,9 @@ import {
   branchNodesById,
   branchViews,
   buildBranchTree,
-  DeleteTargetKind,
   defaultExpanded,
-  deleteTargetOf,
   resolveBranchRefs,
   restoreExpanded,
-  startOf,
   TrackingKind,
   trackingOf,
 } from "../branchTree.js";
@@ -133,62 +130,6 @@ describe("restoreExpanded", () => {
     );
     expect(restoreExpanded(undefined)).toBeUndefined();
     expect(restoreExpanded([1, 2])).toBeUndefined();
-  });
-});
-
-describe("deleteTargetOf：选中的能不能删", () => {
-  const byId = branchNodesById(
-    buildBranchTree([head("main"), local("main"), local("feat/x"), remote("origin", "feat/x")]),
-  );
-  const of = (id: string) => {
-    const node = byId.get(id);
-    if (node === undefined) throw new Error(`没有 ${id}`);
-    return deleteTargetOf(node);
-  };
-
-  it("非当前的本地分支、远程分支：能删", () => {
-    expect(of("local/feat/x")).toEqual({ kind: DeleteTargetKind.Local, branch: "feat/x" });
-    expect(of("remote/origin/feat/x")).toEqual({
-      kind: DeleteTargetKind.Remote,
-      remote: "origin",
-      branch: "feat/x",
-    });
-  });
-
-  it("当前分支、HEAD 行、目录、分组：不能删", () => {
-    expect(of("local/main")).toBeUndefined();
-    expect(of("head")).toBeUndefined();
-    expect(of("local/feat")).toBeUndefined();
-    expect(of("remote")).toBeUndefined();
-  });
-});
-
-describe("startOf：新分支的起点", () => {
-  const tree = buildBranchTree([head("main"), local("main"), remote("origin", "feat/x")]);
-  const byId = branchNodesById(tree);
-  const of = (id: string) => {
-    const node = byId.get(id);
-    if (node === undefined) throw new Error(`没有 ${id}`);
-    return startOf(node);
-  };
-
-  it("分支给完整引用名，不让 git 在同名的本地与远程分支之间猜", () => {
-    expect(of("local/main")).toEqual({ start: "refs/heads/main", name: "main" });
-    expect(of("remote/origin/feat/x")).toEqual({
-      start: "refs/remotes/origin/feat/x",
-      name: "origin/feat/x",
-    });
-  });
-
-  it("HEAD 那行：在分支上给分支，detached 给提交", () => {
-    expect(of("head")).toEqual({ start: "refs/heads/main", name: "main" });
-    const detached = branchNodesById(buildBranchTree([head()])).get("head");
-    expect(detached && startOf(detached)).toEqual({ start: T, name: T.slice(0, 7) });
-  });
-
-  it("目录、分组不能当起点", () => {
-    expect(of("remote/origin/feat")).toBeUndefined();
-    expect(of("local")).toBeUndefined();
   });
 });
 
@@ -444,13 +385,22 @@ describe("分支树的右键菜单项", () => {
       MenuContextKey.NewBranch,
       MenuContextKey.RenameBranch,
     ].sort();
-    expect(keysOf("local/main")).toEqual(expected);
-    expect(keysOf("head")).toEqual(expected);
+    for (const id of ["local/main", "head"]) {
+      expect(keysOf(id)).toEqual(expected);
+      expect(byId.get(id)).toHaveProperty(MenuContextKey.NewBranch, {
+        start: "refs/heads/main",
+        startName: "main",
+      });
+    }
   });
 
   it("远程分支：Checkout、Merge、Rebase、New Branch、Delete，带远程名", () => {
     expect(byId.get("remote/origin/feat/x")).toMatchObject({
       [MenuContextKey.CheckoutRemote]: { remote: "origin", branch: "feat/x" },
+      [MenuContextKey.NewBranch]: {
+        start: "refs/remotes/origin/feat/x",
+        startName: "origin/feat/x",
+      },
       [MenuContextKey.DeleteBranches]: {
         local: [],
         remote: [{ remote: "origin", branch: "feat/x" }],

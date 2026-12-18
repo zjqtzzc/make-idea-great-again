@@ -16,8 +16,10 @@ import {
 import { Grouping, groupingMenu, restoreGrouping, saveGrouping } from "../logic/tree/grouping.js";
 import { branchIds, type TreeNode } from "../logic/tree/tree.js";
 import Tree from "../tree/Tree.vue";
+import TreeExpandButtons from "../tree/TreeExpandButtons.vue";
 import { useLightTheme } from "../ui/lightTheme.js";
 import MenuButton from "../ui/MenuButton.vue";
+import PanelToolbar from "../ui/PanelToolbar.vue";
 import ToolButton from "../ui/ToolButton.vue";
 import { viewState } from "../vscodeApi.js";
 
@@ -169,7 +171,7 @@ async function open(node: TreeNode, mode: DiffOpenMode): Promise<void> {
 
 <template>
   <div class="stash-view">
-    <div class="toolbar">
+    <PanelToolbar>
       <ToolButton
         :icon="appIcon(AppIcon.Unstash)"
         title="Apply"
@@ -187,19 +189,12 @@ async function open(node: TreeNode, mode: DiffOpenMode): Promise<void> {
         title="View Options"
         :items="viewOptions"
       />
-      <ToolButton
-        :icon="appIcon(AppIcon.ExpandAll)"
-        title="Expand All"
+      <TreeExpandButtons
         :disabled="list.length === 0"
-        @click="expanded = new Set(branchIds(nodes))"
+        @expand="expanded = new Set(branchIds(nodes))"
+        @collapse="expanded = new Set()"
       />
-      <ToolButton
-        :icon="appIcon(AppIcon.CollapseAll)"
-        title="Collapse All"
-        :disabled="list.length === 0"
-        @click="expanded = new Set()"
-      />
-    </div>
+    </PanelToolbar>
     <div class="files">
       <p v-if="!loaded" class="dim note">Loading…</p>
       <p v-else-if="list.length === 0" class="dim note">No stashes</p>
@@ -222,13 +217,6 @@ async function open(node: TreeNode, mode: DiffOpenMode): Promise<void> {
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 8px;
-  border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, transparent);
 }
 .files {
   flex: 1;

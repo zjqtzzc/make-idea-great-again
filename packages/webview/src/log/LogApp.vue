@@ -82,7 +82,10 @@ import type { FileRow } from "../logic/tree/fileTree.js";
 import { keepIfSame } from "../logic/utils/list.js";
 import type { RowRange } from "../logic/virtualList.js";
 import FileTree from "../tree/FileTree.vue";
+import TreeExpandButtons from "../tree/TreeExpandButtons.vue";
+import PanelToolbar from "../ui/PanelToolbar.vue";
 import ToolButton from "../ui/ToolButton.vue";
+import ToolbarSeparator from "../ui/ToolbarSeparator.vue";
 import { viewState } from "../vscodeApi.js";
 import BranchTree from "./BranchTree.vue";
 import CommitList from "./CommitList.vue";
@@ -432,6 +435,19 @@ function clearFilter(kind: FilterKind): void {
   }
 }
 
+const isLocalOnly = computed(() => {
+  const branches = filter.value.branches;
+  return branches?.length === 1 && branches[0]?.kind === BranchFilterKind.Local;
+});
+
+function toggleLocalBranches(): void {
+  if (isLocalOnly.value) {
+    clearFilter(FilterKind.Branch);
+  } else {
+    setFilter({ ...filter.value, branches: [{ kind: BranchFilterKind.Local }] });
+  }
+}
+
 /** 按分支过滤换的是骨架的起点：分支变了就重取骨架（其余条件在新骨架上重查）。按内容比，只换了顺序不重取。 */
 watch(
   () => JSON.stringify(branchKey(filter.value.branches ?? [])),
@@ -762,7 +778,7 @@ onUnmounted(() => resizes.disconnect());
     @vsc-split-layout-change="onLeftSplit"
   >
     <div slot="start" class="branches">
-      <div class="sync-bar">
+      <PanelToolbar vertical>
         <ToolButton
           :icon="codicon('add')"
           title="New Branch from Selected"
@@ -782,20 +798,20 @@ onUnmounted(() => resizes.disconnect());
           @click="deleteSelected"
         />
         <ToolButton :icon="appIcon(AppIcon.Fetch)" title="Fetch" @click="fetchRemotes" />
-        <span class="sync-gap" />
+        <ToolbarSeparator />
         <ToolButton
-          :icon="appIcon(AppIcon.ExpandAll)"
-          title="Expand All"
-          :disabled="refs.length === 0"
-          @click="branchTree?.expandAll()"
+          :icon="codicon('filter')"
+          title="Show Local Branches Only"
+          :pressed="isLocalOnly"
+          @click="toggleLocalBranches"
         />
-        <ToolButton
-          :icon="appIcon(AppIcon.CollapseAll)"
-          title="Collapse All"
+        <ToolbarSeparator gap />
+        <TreeExpandButtons
           :disabled="refs.length === 0"
-          @click="branchTree?.collapseAll()"
+          @expand="branchTree?.expandAll()"
+          @collapse="branchTree?.collapseAll()"
         />
-      </div>
+      </PanelToolbar>
       <div class="pane">
         <BranchTree
           ref="branchTree"
@@ -881,19 +897,6 @@ onUnmounted(() => resizes.disconnect());
 .branches {
   display: flex;
   height: 100%;
-}
-/* 展开 / 收起只管看，和上面那几个动分支的按钮隔开一点。 */
-.sync-gap {
-  height: 6px;
-}
-.sync-bar {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 2px;
-  border-right: 1px solid var(--vscode-panel-border);
 }
 .branches > .pane {
   flex: 1;
